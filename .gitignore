@@ -1,0 +1,18 @@
+# MuJoCo writes this to the current directory whenever it emits a warning
+MUJOCO_LOG.TXT
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

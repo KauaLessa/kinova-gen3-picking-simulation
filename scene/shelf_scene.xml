@@ -1,0 +1,38 @@
+<mujoco model="shelf_scene">
+  <!-- scene.xml (same folder) already includes gen3.xml and adds floor, sky and light -->
+  <include file="scene.xml"/>
+
+  <worldbody>
+    <!-- Warehouse shelf: no joint, so it is fixed in the world.
+         Front face at x = 0.60 m, depth 0.30 m, width 0.80 m.
+         All geom sizes are half-dimensions, in meters. -->
+    <body name="shelf" pos="0.75 0 0">
+      <!-- Shelf boards: top surfaces at z = 0.20, 0.45 and 0.70 (2 cm thick) -->
+      <geom name="board_low"  type="box" size="0.15 0.40 0.01" pos="0 0 0.19" rgba="0.60 0.40 0.20 1"/>
+      <geom name="board_mid"  type="box" size="0.15 0.40 0.01" pos="0 0 0.44" rgba="0.60 0.40 0.20 1"/>
+      <geom name="board_high" type="box" size="0.15 0.40 0.01" pos="0 0 0.69" rgba="0.60 0.40 0.20 1"/>
+
+      <!-- Side panels (no back panel, so the scene stays visible) -->
+      <geom name="side_left"  type="box" size="0.15 0.01 0.375" pos="0  0.41 0.375" rgba="0.45 0.30 0.15 1"/>
+      <geom name="side_right" type="box" size="0.15 0.01 0.375" pos="0 -0.41 0.375" rgba="0.45 0.30 0.15 1"/>
+    </body>
+
+    <!-- Boxes (10 x 10 x 6 cm, 0.2 kg). The freejoint gives each one physics.
+         Center z = shelf top + 0.03 (half of the box height). -->
+    <body name="box_low" pos="0.68 -0.20 0.23">
+      <freejoint/>
+      <geom name="box_low_geom" type="box" size="0.05 0.05 0.03" mass="0.2" rgba="0.90 0.60 0.10 1"/>
+    </body>
+
+    <!-- Target box of the coordinated motion -->
+    <body name="box_mid" pos="0.68 0 0.48">
+      <freejoint/>
+      <geom name="box_mid_geom" type="box" size="0.05 0.05 0.03" mass="0.2" rgba="0.20 0.50 0.90 1"/>
+    </body>
+
+    <body name="box_high" pos="0.68 0.20 0.73">
+      <freejoint/>
+      <geom name="box_high_geom" type="box" size="0.05 0.05 0.03" mass="0.2" rgba="0.30 0.75 0.35 1"/>
+    </body>
+  </worldbody>
+</mujoco>
