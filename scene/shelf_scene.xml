@@ -35,4 +35,10 @@
       <geom name="box_high_geom" type="box" size="0.05 0.05 0.03" mass="0.2" rgba="0.30 0.75 0.35 1"/>
     </body>
   </worldbody>
+
+  <!-- The collision meshes of base_link and shoulder_link overlap by ~1.2 cm at joint_1.
+       The resulting contact force locks joint_1, so this pair is excluded from collision checking. -->
+  <contact>
+    <exclude body1="base_link" body2="shoulder_link"/>
+  </contact>
 </mujoco>
