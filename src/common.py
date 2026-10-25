@@ -1,13 +1,13 @@
-"""Pieces shared by the two scripts: joint names, the HOME pose and the basic motion helpers."""
+"""Pieces shared by the two scripts: joint names and the basic motion helpers.
+
+A pose is the seven joint angles in radians, in the order joint_1 ... joint_7.
+"""
 import time
 
 import mujoco
 import numpy as np
 
 JOINT_NAMES = [f"joint_{i}" for i in range(1, 8)]
-
-# The seven joint angles in radians, in the order joint_1 ... joint_7.
-HOME = np.radians([0, 15, 0, 130, 0, -55, 0])
 
 SPEED = 1.0         # rad/s: speed of the joint that moves the most in each motion
 MIN_DURATION = 0.5  # s: shortest motion, so tiny moves are not instantaneous
@@ -45,10 +45,14 @@ def hold(model, data, viewer, seconds):
         step(model, data, viewer)
 
 
-def move_to(model, data, viewer, target):
-    """Move every joint at the same time, in a straight line in joint space, to target."""
+def move_to(model, data, viewer, target, duration=None):
+    """Move every joint at the same time, in a straight line in joint space, to target.
+
+    Without `duration`, it is set by SPEED: the joint that moves the most goes at SPEED rad/s.
+    """
     start = data.ctrl[:7].copy()
-    duration = max(np.abs(target - start).max() / SPEED, MIN_DURATION)
+    if duration is None:
+        duration = max(np.abs(target - start).max() / SPEED, MIN_DURATION)
     steps = int(duration / model.opt.timestep)
     for k in range(steps):
         s = (k + 1) / steps  # goes from 0 to 1
