@@ -30,6 +30,12 @@ kinova-gen3-picking/
 ├── helpers/
 │   ├── sweep_joints.py
 │   └── j1_diag.py
+├── kinematics/
+│   └── fkine.py
+├── tests/
+│   └── fkine_validation.py
+├── figures/
+│   └── fkine_validation.csv
 └── simulation/
     ├── shelf_scene.xml
     ├── limits_scene.xml
@@ -46,7 +52,7 @@ kinova-gen3-picking/
 
 | Arquivo | Para que serve |
 |---|---|
-| `requirements.txt` | Dependências do Python: `mujoco` e `numpy`, com versões fixadas. |
+| `requirements.txt` | Dependências do Python: `mujoco`, `numpy` e `matplotlib`, com versões fixadas. |
 | `.gitignore` | Ignora arquivos gerados (`MUJOCO_LOG.TXT`, `__pycache__/`, ambientes virtuais, arquivos de editor). |
 
 ### `src/` — scripts
@@ -68,6 +74,24 @@ Scripts usados durante o desenvolvimento para verificar colisões. Não fazem pa
 | `j1_diag.py` | Diagnostica o travamento da `joint_1`: comanda a junta e imprime o ângulo, a força do motor e a força de contato entre `base_link` e `shoulder_link`. |
 
 Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostram a `joint_1` livre. Para ver o problema original, basta remover o `<exclude>` do `simulation/shelf_scene.xml` e rodar `python helpers/j1_diag.py`: a `joint_1` fica presa perto de 0 e a força de contato chega a cerca de 1,8 × 10⁶ N.
+
+### `kinematics/` — cinemática
+
+| Arquivo | Para que serve |
+|---|---|
+| `fkine.py` | Cinemática direta por **DH clássico**, com a tabela do fabricante (User Guide Gen3 R07, tabela 94). `fkine(q)` recebe os 7 ângulos em radianos e devolve a pose da ferramenta (matriz 4×4) no referencial da base. O último referencial do DH coincide com o `pinch_site` do modelo. |
+
+### `tests/` — validações
+
+| Arquivo | Para que serve |
+|---|---|
+| `fkine_validation.py` | Compara a `fkine` com a pose do `pinch_site` calculada pelo MuJoCo em 27 configurações e imprime o erro de posição (mm) e de orientação (graus). Critério: menos de 1 mm e 0,5°. |
+
+### `figures/` — dados e gráficos gerados
+
+| Arquivo | Para que serve |
+|---|---|
+| `fkine_validation.csv` | Tabela da validação da cinemática direta, gerada por `tests/fkine_validation.py`. |
 
 ### `simulation/` — modelo e cenas
 
@@ -129,7 +153,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Isso instala `mujoco==3.17.0` e `numpy==2.5.4`.
+Isso instala `mujoco==3.17.0`, `numpy==2.5.4` e `matplotlib==3.11.2`.
 
 ### 5. Testar a instalação (opcional)
 
@@ -150,6 +174,14 @@ python src/limits_demo.py
 ```bash
 python src/main.py
 ```
+
+### 8. Validar a cinemática direta (Parte A)
+
+```bash
+python -m tests.fkine_validation
+```
+
+Compara a `fkine` (DH clássico, em `kinematics/fkine.py`) com a pose do `pinch_site` no MuJoCo em 27 configurações (home, cada junta em cada limite e 10 aleatórias). Imprime a tabela de erros e salva `figures/fkine_validation.csv`.
 
 ## Uso de IA
 
