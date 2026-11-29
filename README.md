@@ -31,11 +31,17 @@ kinova-gen3-picking/
 │   ├── sweep_joints.py
 │   └── j1_diag.py
 ├── kinematics/
-│   └── fkine.py
+│   ├── fkine.py
+│   ├── jacobian.py
+│   ├── ikine.py
+│   └── limits.py
 ├── tests/
-│   └── fkine_validation.py
+│   ├── fkine_validation.py
+│   ├── jacobian_validation.py
+│   └── ikine_roundtrip.py
 ├── figures/
-│   └── fkine_validation.csv
+│   ├── fkine_validation.csv
+│   └── ikine_roundtrip.csv
 └── simulation/
     ├── shelf_scene.xml
     ├── limits_scene.xml
@@ -79,19 +85,25 @@ Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostr
 
 | Arquivo | Para que serve |
 |---|---|
-| `fkine.py` | Cinemática direta por **DH clássico**, com a tabela do fabricante (User Guide Gen3 R07, tabela 94). `fkine(q)` recebe os 7 ângulos em radianos e devolve a pose da ferramenta (matriz 4×4) no referencial da base. O último referencial do DH coincide com o `pinch_site` do modelo. |
+| `fkine.py` | Cinemática direta por **DH clássico**, com a tabela do fabricante (User Guide Gen3 R07, tabela 94). `fkine(q)` recebe os 7 ângulos em radianos e devolve a pose da ferramenta (matriz 4×4) no referencial da base. O último referencial do DH coincide com o `pinch_site` do modelo. `frames(q)` devolve todos os referenciais intermediários. |
+| `jacobian.py` | Jacobiana **geométrica** 6×7 no **referencial da base**, para o `pinch_site`: linhas 0 a 2 dão a velocidade linear (m/s) e 3 a 5 a angular (rad/s). Cada coluna é `[z × (p − o); z]`, com o eixo `z` e um ponto `o` da junta tirados de `frames`. |
+| `ikine.py` | Cinemática inversa **numérica por DLS** (mínimos quadrados amortecidos, λ = 0,05). Devolve `(q, ok, iterations)`: com `ok = False` (pose fora do alcance ou sem solução dentro dos limites), `q` é só a melhor tentativa. Entre as várias soluções do braço redundante, encontra a mais próxima do chute inicial `q0`. |
+| `limits.py` | Limites de posição das juntas (os do modelo, ≈ 0,01 rad mais conservadores que os da folha de dados). |
 
 ### `tests/` — validações
 
 | Arquivo | Para que serve |
 |---|---|
 | `fkine_validation.py` | Compara a `fkine` com a pose do `pinch_site` calculada pelo MuJoCo em 27 configurações e imprime o erro de posição (mm) e de orientação (graus). Critério: menos de 1 mm e 0,5°. |
+| `jacobian_validation.py` | Compara a jacobiana com diferenças finitas da `fkine` e com a jacobiana do MuJoCo (`mj_jacSite`) em 13 configurações. |
+| `ikine_roundtrip.py` | Teste de ida e volta: sorteia 200 configurações dentro dos limites e confere `fkine(ikine(fkine(q))) = fkine(q)`, comparando poses (e não ângulos, porque o braço é redundante). Também testa alvos sem solução, que devem dar `ok = False`. |
 
 ### `figures/` — dados e gráficos gerados
 
 | Arquivo | Para que serve |
 |---|---|
 | `fkine_validation.csv` | Tabela da validação da cinemática direta, gerada por `tests/fkine_validation.py`. |
+| `ikine_roundtrip.csv` | Um caso por linha do teste de ida e volta da cinemática inversa, gerado por `tests/ikine_roundtrip.py`. |
 
 ### `simulation/` — modelo e cenas
 
@@ -182,6 +194,22 @@ python -m tests.fkine_validation
 ```
 
 Compara a `fkine` (DH clássico, em `kinematics/fkine.py`) com a pose do `pinch_site` no MuJoCo em 27 configurações (home, cada junta em cada limite e 10 aleatórias). Imprime a tabela de erros e salva `figures/fkine_validation.csv`.
+
+### 9. Validar a jacobiana (Parte C1)
+
+```bash
+python -m tests.jacobian_validation
+```
+
+Compara a jacobiana geométrica com diferenças finitas da `fkine` (critério: diferença < 10⁻⁵) e com a do MuJoCo.
+
+### 10. Testar a cinemática inversa (Parte B)
+
+```bash
+python -m tests.ikine_roundtrip
+```
+
+Roda o teste de ida e volta com 200 configurações (≈ 10 s), imprime a taxa de sucesso, os erros máximos e a média de iterações, e salva `figures/ikine_roundtrip.csv`. No fim, mostra que alvos sem solução dão `ok = False`.
 
 ## Uso de IA
 
