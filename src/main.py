@@ -12,7 +12,7 @@ import numpy as np
 
 from common import JOINT_NAMES, ViewerClosed, hold, move_to, place_at, step
 
-SCENE = Path(__file__).resolve().parents[1] / "scene" / "shelf_scene.xml"
+SCENE = Path(__file__).resolve().parents[1] / "simulation" / "shelf_scene.xml"
 
 # Rest pose: the arm folded over its base (Kinova's "retract" pose) and turned 45 deg away from the shelf.
 REST = np.radians([45, -20, 0, 146, 0, 50, 0])

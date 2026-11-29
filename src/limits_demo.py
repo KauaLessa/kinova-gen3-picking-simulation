@@ -1,6 +1,6 @@
 """Requirement 1: each joint of the Kinova Gen3 moves alone through its range.
 
-The robot stands on a pedestal (scene/limits_scene.xml), so every joint can reach its limits
+The robot stands on a pedestal (simulation/limits_scene.xml), so every joint can reach its limits
 without hitting the floor. The name and the limits of the joint are shown in the terminal
 and in the corner of the viewer.
 """
@@ -12,7 +12,7 @@ import numpy as np
 
 from common import JOINT_NAMES, PAUSE, ViewerClosed, hold, move_to, place_at, step
 
-SCENE = Path(__file__).resolve().parents[1] / "scene" / "limits_scene.xml"
+SCENE = Path(__file__).resolve().parents[1] / "simulation" / "limits_scene.xml"
 
 # Start pose of the demo: all joints at 0, the arm points straight up. The limits are symmetric
 # around 0, and from this pose every joint reaches its limits without hitting anything.

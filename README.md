@@ -30,7 +30,7 @@ kinova-gen3-picking/
 ├── helpers/
 │   ├── sweep_joints.py
 │   └── j1_diag.py
-└── scene/
+└── simulation/
     ├── shelf_scene.xml
     ├── limits_scene.xml
     ├── gen3.xml
@@ -56,7 +56,7 @@ kinova-gen3-picking/
 | `limits_demo.py` | **Requisito 2.** Move cada uma das 7 juntas, uma de cada vez, do início até o limite inferior, até o superior e de volta. Mostra na tela e no terminal o nome da junta e seus limites. Usa a cena `limits_scene.xml`. |
 | `main.py` | **Requisito 3.** Movimento coordenado na cena da estante: `REST → APPROACH → REST`, com quatro juntas se movendo ao mesmo tempo. Mostra na tela a distância da mão até a caixa azul. |
 | `common.py` | Peças compartilhadas pelos dois scripts: nomes das juntas, colocar o robô numa pose (`place_at`), avançar a simulação (`step`, `hold`) e mover todas as juntas juntas por interpolação linear (`move_to`). |
-| `smoke_test.py` | Teste simples de instalação: carrega `scene/scene.xml` e lista as juntas com seus limites. |
+| `smoke_test.py` | Teste simples de instalação: carrega `simulation/scene.xml` e lista as juntas com seus limites. |
 
 ### `helpers/` — scripts de diagnóstico
 
@@ -67,9 +67,9 @@ Scripts usados durante o desenvolvimento para verificar colisões. Não fazem pa
 | `sweep_joints.py` | Move as juntas na cena da estante, a partir do `HOME`, e mede a folga até os obstáculos, os contatos e o erro de acompanhamento de cada junta. Foi com ele que a `joint_1` travada apareceu, como um erro de acompanhamento grande. |
 | `j1_diag.py` | Diagnostica o travamento da `joint_1`: comanda a junta e imprime o ângulo, a força do motor e a força de contato entre `base_link` e `shoulder_link`. |
 
-Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostram a `joint_1` livre. Para ver o problema original, basta remover o `<exclude>` do `scene/shelf_scene.xml` e rodar `python helpers/j1_diag.py`: a `joint_1` fica presa perto de 0 e a força de contato chega a cerca de 1,8 × 10⁶ N.
+Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostram a `joint_1` livre. Para ver o problema original, basta remover o `<exclude>` do `simulation/shelf_scene.xml` e rodar `python helpers/j1_diag.py`: a `joint_1` fica presa perto de 0 e a força de contato chega a cerca de 1,8 × 10⁶ N.
 
-### `scene/` — modelo e cenas
+### `simulation/` — modelo e cenas
 
 A pasta é uma cópia achatada do modelo `kinova_gen3` do MuJoCo Menagerie, mais as duas cenas do projeto. Ela foi achatada porque um `<include>` entre pastas falha com o `meshdir` do modelo.
 
@@ -86,7 +86,7 @@ As duas cenas têm um `<contact><exclude>` entre `base_link` e `shoulder_link`: 
 
 ## Cenários
 
-O projeto tem duas cenas próprias em `scene/`, cada uma pensada para um dos requisitos, e usa também a cena original do Menagerie.
+O projeto tem duas cenas próprias em `simulation/`, cada uma pensada para um dos requisitos, e usa também a cena original do Menagerie.
 
 ### `shelf_scene.xml` — armazém
 

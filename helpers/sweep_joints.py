@@ -21,7 +21,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-SCENE = Path(__file__).resolve().parents[1] / "scene" / "shelf_scene.xml"
+SCENE = Path(__file__).resolve().parents[1] / "simulation" / "shelf_scene.xml"
 
 HOME = np.array([0, 0.26179939, 0, 2.26892803, 0, -0.95993109, 0.0])
 APPROACH = np.array([0, 0.27, 0, 2.01, 0, -0.714, 0.0])

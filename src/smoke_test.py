@@ -2,7 +2,7 @@
 import mujoco
 
 # parents[0] = src, parents[1] = kinova-gen3-picking
-SCENE = Path(__file__).resolve().parents[1] / "scene" / "scene.xml"
+SCENE = Path(__file__).resolve().parents[1] / "simulation" / "scene.xml"
 
 model = mujoco.MjModel.from_xml_path(str(SCENE))
 print("MuJoCo version:", mujoco.__version__)

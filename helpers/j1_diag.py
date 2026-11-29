@@ -5,7 +5,7 @@ of contacts. If base_link and shoulder_link touch, the force of that contact is 
 It runs twice: with the scene as it is, and with the collisions of base_link and shoulder_link disabled.
 
 The scenes already have a <contact><exclude> for this pair, so today both runs move freely.
-To see the original problem, remove that <exclude> from scene/shelf_scene.xml first: the first run
+To see the original problem, remove that <exclude> from simulation/shelf_scene.xml first: the first run
 then shows joint_1 stuck near 0 and a contact force of about 1.8e6 N, and the second run moves freely.
 
 Usage:
@@ -16,7 +16,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-SCENE = Path(__file__).resolve().parents[1] / "scene" / "shelf_scene.xml"
+SCENE = Path(__file__).resolve().parents[1] / "simulation" / "shelf_scene.xml"
 START = np.array([0, 0.26179939, 0, 2.26892803, 0, -0.95993109, 0.0])
 
 
