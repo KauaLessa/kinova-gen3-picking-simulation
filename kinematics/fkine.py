@@ -36,12 +36,23 @@ def dh_matrix(alpha, a, d, theta):
     ])
 
 
-def fkine(q):
-    """Pose of the tool in the base frame (4x4 matrix) for the joint angles q (7 values, rad)."""
+def frames(q):
+    """The 8 DH frames in the base frame, for the joint angles q (7 values, rad).
+
+    frames[0] is the frame after the fixed base row; joint i turns about the z axis of frames[i-1].
+    frames[7] is the tool frame.
+    """
     if len(q) != len(DH_TABLE) - 1:
-        raise ValueError(f"fkine expects {len(DH_TABLE) - 1} joint angles, got {len(q)}")
+        raise ValueError(f"expected {len(DH_TABLE) - 1} joint angles, got {len(q)}")
     alpha, a, d, offset = DH_TABLE[0]
     T = dh_matrix(alpha, a, d, offset)  # base row: fixed, no joint angle
+    result = [T]
     for qi, (alpha, a, d, offset) in zip(q, DH_TABLE[1:]):
         T = T @ dh_matrix(alpha, a, d, qi + offset)
-    return T
+        result.append(T)
+    return result
+
+
+def fkine(q):
+    """Pose of the tool in the base frame (4x4 matrix) for the joint angles q (7 values, rad)."""
+    return frames(q)[-1]
