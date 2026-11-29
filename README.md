@@ -26,6 +26,7 @@ kinova-gen3-picking/
 │   ├── common.py
 │   ├── limits_demo.py
 │   ├── main.py
+│   ├── ik_solutions_demo.py
 │   └── smoke_test.py
 ├── helpers/
 │   ├── sweep_joints.py
@@ -68,6 +69,7 @@ kinova-gen3-picking/
 | `limits_demo.py` | **Requisito 2.** Move cada uma das 7 juntas, uma de cada vez, do início até o limite inferior, até o superior e de volta. Mostra na tela e no terminal o nome da junta e seus limites. Usa a cena `limits_scene.xml`. |
 | `main.py` | **Requisito 3.** Movimento coordenado na cena da estante: `REST → APPROACH → REST`, com quatro juntas se movendo ao mesmo tempo. Mostra na tela a distância da mão até a caixa azul. |
 | `common.py` | Peças compartilhadas pelos dois scripts: nomes das juntas, colocar o robô numa pose (`place_at`), avançar a simulação (`step`, `hold`) e mover todas as juntas juntas por interpolação linear (`move_to`). |
+| `ik_solutions_demo.py` | **Parte B.** Várias soluções da cinemática inversa para a mesma pose da ferramenta (a `APPROACH`, diante da caixa azul): a original, o cotovelo para a esquerda e para a direita e o punho invertido. Cada uma vem de um chute inicial diferente, e o robô passa por todas na cena da estante. |
 | `smoke_test.py` | Teste simples de instalação: carrega `simulation/scene.xml` e lista as juntas com seus limites. |
 
 ### `helpers/` — scripts de diagnóstico
@@ -210,6 +212,14 @@ python -m tests.ikine_roundtrip
 ```
 
 Roda o teste de ida e volta com 200 configurações (≈ 10 s), imprime a taxa de sucesso, os erros máximos e a média de iterações, e salva `figures/ikine_roundtrip.csv`. No fim, mostra que alvos sem solução dão `ok = False`.
+
+### 11. Ver as múltiplas soluções da cinemática inversa (Parte B)
+
+```bash
+python src/ik_solutions_demo.py
+```
+
+Calcula 4 soluções para a mesma pose da ferramenta e leva o robô por elas na cena da estante (≈ 30 s). Entre uma solução e outra, a mão sai do alvo e volta, porque o movimento é interpolado no espaço das juntas. Em cada solução, mostra na tela a distância da ferramenta ao alvo: ≈ 4 mm, porque os atuadores de posição não compensam a gravidade e o braço afunda um pouco (sem gravidade, cai para ≈ 0,3 mm).
 
 ## Uso de IA
 
