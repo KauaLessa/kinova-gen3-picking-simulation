@@ -16,5 +16,9 @@ JOINT_LIMITS = np.array([
     [-np.pi, np.pi],  # joint_7 (continuous)
 ])
 
+# Maximum joint speeds (rad/s), datasheet table 40: large actuators (joints 1-4) 79.64 deg/s,
+# small actuators (joints 5-7) 69.91 deg/s.
+VELOCITY_LIMITS = np.array([1.39, 1.39, 1.39, 1.39, 1.22, 1.22, 1.22])
+
 LIMITED = [1, 3, 5]         # indices of joints 2, 4 and 6
 CONTINUOUS = [0, 2, 4, 6]   # indices of joints 1, 3, 5 and 7
