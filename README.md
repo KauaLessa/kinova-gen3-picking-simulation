@@ -27,6 +27,7 @@ kinova-gen3-picking/
 │   ├── limits_demo.py
 │   ├── main.py
 │   ├── ik_solutions_demo.py
+│   ├── singularity_demo.py
 │   └── smoke_test.py
 ├── helpers/
 │   ├── sweep_joints.py
@@ -35,14 +36,22 @@ kinova-gen3-picking/
 │   ├── fkine.py
 │   ├── jacobian.py
 │   ├── ikine.py
+│   ├── manipulability.py
 │   └── limits.py
 ├── tests/
 │   ├── fkine_validation.py
 │   ├── jacobian_validation.py
 │   └── ikine_roundtrip.py
+├── analysis/
+│   ├── singularities.py
+│   ├── manipulability_map.py
+│   └── ellipsoids.py
 ├── figures/
 │   ├── fkine_validation.csv
-│   └── ikine_roundtrip.csv
+│   ├── ikine_roundtrip.csv
+│   ├── singularities.csv
+│   ├── w_map.png
+│   └── ellipsoids.png
 └── simulation/
     ├── shelf_scene.xml
     ├── limits_scene.xml
@@ -70,6 +79,7 @@ kinova-gen3-picking/
 | `main.py` | **Requisito 3.** Movimento coordenado na cena da estante: `REST → APPROACH → REST`, com quatro juntas se movendo ao mesmo tempo. Mostra na tela a distância da mão até a caixa azul. |
 | `common.py` | Peças compartilhadas pelos dois scripts: nomes das juntas, colocar o robô numa pose (`place_at`), avançar a simulação (`step`, `hold`) e mover todas as juntas juntas por interpolação linear (`move_to`). |
 | `ik_solutions_demo.py` | **Parte B.** Várias soluções da cinemática inversa para a mesma pose da ferramenta (a `APPROACH`, diante da caixa azul): a original, o cotovelo para a esquerda e para a direita e o punho invertido. Cada uma vem de um chute inicial diferente, e o robô passa por todas na cena da estante. |
+| `singularity_demo.py` | **Parte C.** Uma singularidade de fronteira no simulador: na cena do pedestal, o braço estica na horizontal até `joint_4 = joint_6 = 0`. Mostra na tela `w`, σ_min e κ, e uma seta vermelha na ferramenta, na direção em que ela menos consegue se mover; com o braço esticado, a seta aponta ao longo do braço. |
 | `smoke_test.py` | Teste simples de instalação: carrega `simulation/scene.xml` e lista as juntas com seus limites. |
 
 ### `helpers/` — scripts de diagnóstico
@@ -90,6 +100,7 @@ Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostr
 | `fkine.py` | Cinemática direta por **DH clássico**, com a tabela do fabricante (User Guide Gen3 R07, tabela 94). `fkine(q)` recebe os 7 ângulos em radianos e devolve a pose da ferramenta (matriz 4×4) no referencial da base. O último referencial do DH coincide com o `pinch_site` do modelo. `frames(q)` devolve todos os referenciais intermediários. |
 | `jacobian.py` | Jacobiana **geométrica** 6×7 no **referencial da base**, para o `pinch_site`: linhas 0 a 2 dão a velocidade linear (m/s) e 3 a 5 a angular (rad/s). Cada coluna é `[z × (p − o); z]`, com o eixo `z` e um ponto `o` da junta tirados de `frames`. |
 | `ikine.py` | Cinemática inversa **numérica por DLS** (mínimos quadrados amortecidos, λ = 0,05). Devolve `(q, ok, iterations)`: com `ok = False` (pose fora do alcance ou sem solução dentro dos limites), `q` é só a melhor tentativa. Entre as várias soluções do braço redundante, encontra a mais próxima do chute inicial `q0`. |
+| `manipulability.py` | `manipulability(J)` devolve `w`, κ e σ_min pelos valores singulares de J. `w` é o produto dos σ, igual a `√det(JJᵀ)`, mas sem o NaN que a raiz dá quando o det sai levemente negativo por arredondamento na singularidade. |
 | `limits.py` | Limites de posição das juntas (os do modelo, ≈ 0,01 rad mais conservadores que os da folha de dados). |
 
 ### `tests/` — validações
@@ -100,12 +111,33 @@ Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostr
 | `jacobian_validation.py` | Compara a jacobiana com diferenças finitas da `fkine` e com a jacobiana do MuJoCo (`mj_jacSite`) em 13 configurações. |
 | `ikine_roundtrip.py` | Teste de ida e volta: sorteia 200 configurações dentro dos limites e confere `fkine(ikine(fkine(q))) = fkine(q)`, comparando poses (e não ângulos, porque o braço é redundante). Também testa alvos sem solução, que devem dar `ok = False`. |
 
+### `analysis/` — análise da cinemática diferencial
+
+| Arquivo | Para que serve |
+|---|---|
+| `singularities.py` | Encontra as singularidades pela SVD da jacobiana: posto, σ_min, `w`, κ, a direção que "some" e a classe (de fronteira ou interna) de cada configuração candidata, mais uma amostragem aleatória que mostra quais condições bastam para perder posto. |
+| `manipulability_map.py` | Mapa de `w` variando `joint_4` × `joint_6` (as outras juntas em 0), com as duas singularidades marcadas. |
+| `ellipsoids.py` | Elipsoides de velocidade linear da ferramenta em três configurações: bem condicionada, intermediária e perto de singularidade. |
+
+**Singularidades encontradas:**
+
+| Configuração | Classe | O que se perde |
+|---|---|---|
+| `joint_4 = 0` (braço esticado) | de fronteira | a ferramenta não consegue se afastar mais do ombro (a direção ao longo do braço) |
+| `joint_2 = 0` e `joint_6 = 0` (os eixos 1-3 e 5-7 alinhados ao mesmo tempo) | interna | um movimento lateral (y) combinado com uma rotação |
+
+- **Um alinhamento sozinho não basta.** `joint_6 = 0` ou `joint_2 = 0` sozinhos **não** são singulares: a sétima junta (redundante) compensa o grau de liberdade perdido.
+- **As singularidades exatas pedem uma condição extra** (`joint_3 = 0`, ou `joint_5 = 0` na interna). Sem ela, σ_min fica pequeno mas não zero, porque os deslocamentos laterais de 1,18 e 1,28 cm do DH deixam os eixos alinhados paralelos, mas sem coincidir. Zerando esses deslocamentos num teste, as duas viram singularidades exatas.
+
 ### `figures/` — dados e gráficos gerados
 
 | Arquivo | Para que serve |
 |---|---|
 | `fkine_validation.csv` | Tabela da validação da cinemática direta, gerada por `tests/fkine_validation.py`. |
 | `ikine_roundtrip.csv` | Um caso por linha do teste de ida e volta da cinemática inversa, gerado por `tests/ikine_roundtrip.py`. |
+| `singularities.csv` | As configurações candidatas e as suas medidas, gerado por `analysis/singularities.py`. |
+| `w_map.png` | O mapa de `w`, gerado por `analysis/manipulability_map.py`. |
+| `ellipsoids.png` | Os três elipsoides, gerado por `analysis/ellipsoids.py`. |
 
 ### `simulation/` — modelo e cenas
 
@@ -220,6 +252,31 @@ python src/ik_solutions_demo.py
 ```
 
 Calcula 4 soluções para a mesma pose da ferramenta e leva o robô por elas na cena da estante (≈ 30 s). Entre uma solução e outra, a mão sai do alvo e volta, porque o movimento é interpolado no espaço das juntas. Em cada solução, mostra na tela a distância da ferramenta ao alvo: ≈ 4 mm, porque os atuadores de posição não compensam a gravidade e o braço afunda um pouco (sem gravidade, cai para ≈ 0,3 mm).
+
+### 12. Analisar as singularidades (Parte C)
+
+```bash
+python -m analysis.singularities
+```
+
+Imprime a tabela das configurações candidatas e a amostragem aleatória, e salva `figures/singularities.csv`.
+
+### 13. Ver uma singularidade no simulador (Parte C)
+
+```bash
+python src/singularity_demo.py
+```
+
+O braço estica na horizontal sobre o pedestal (≈ 12 s), com `w`, σ_min e κ na tela e uma seta vermelha na direção em que a ferramenta menos consegue se mover. No fim, `w` cai a ≈ 10⁻⁶ (não a zero exato, porque o braço afunda um pouco com a gravidade e a `joint_4` não fica em 0 exato).
+
+### 14. Gerar o mapa de `w` e os elipsoides (Parte C)
+
+```bash
+python -m analysis.manipulability_map
+python -m analysis.ellipsoids
+```
+
+Salvam `figures/w_map.png` (≈ 10 s) e `figures/ellipsoids.png`.
 
 ## Uso de IA
 
