@@ -9,15 +9,17 @@ As an extra check, J is also compared with the jacobian MuJoCo computes for the 
 Usage, from kinova-gen3-picking/:
     python -m tests.jacobian_validation
 """
+import sys
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
-from kinematics.fkine import fkine
-from kinematics.jacobian import jacobian
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.fkine import fkine  # noqa: E402
+from kinematics.jacobian import jacobian  # noqa: E402
+
 SCENE = ROOT / "simulation" / "scene.xml"
 
 H = 1e-6           # rad: step of the finite differences

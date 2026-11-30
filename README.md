@@ -51,8 +51,19 @@ kinova-gen3-picking/
 │   ├── ikine_roundtrip.csv
 │   ├── singularities.csv
 │   ├── w_map.png
-│   └── ellipsoids.png
+│   ├── ellipsoids.png
+│   ├── scenario1.csv, scenario1.png
+│   ├── scenario2_pinv.csv, scenario2_dls.csv, scenario2.png
+│   └── scenario3_without.csv, scenario3_with.csv, scenario3.png
+├── scenarios/
+│   ├── controller.py
+│   ├── trajectory.py
+│   ├── plots.py
+│   ├── scenario1_line.py
+│   ├── scenario2_singularity.py
+│   └── scenario3_nullspace.py
 └── simulation/
+    ├── velocity_model.py
     ├── shelf_scene.xml
     ├── limits_scene.xml
     ├── gen3.xml
@@ -101,7 +112,7 @@ Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostr
 | `jacobian.py` | Jacobiana **geométrica** 6×7 no **referencial da base**, para o `pinch_site`: linhas 0 a 2 dão a velocidade linear (m/s) e 3 a 5 a angular (rad/s). Cada coluna é `[z × (p − o); z]`, com o eixo `z` e um ponto `o` da junta tirados de `frames`. |
 | `ikine.py` | Cinemática inversa **numérica por DLS** (mínimos quadrados amortecidos, λ = 0,05). Devolve `(q, ok, iterations)`: com `ok = False` (pose fora do alcance ou sem solução dentro dos limites), `q` é só a melhor tentativa. Entre as várias soluções do braço redundante, encontra a mais próxima do chute inicial `q0`. |
 | `manipulability.py` | `manipulability(J)` devolve `w`, κ e σ_min pelos valores singulares de J. `w` é o produto dos σ, igual a `√det(JJᵀ)`, mas sem o NaN que a raiz dá quando o det sai levemente negativo por arredondamento na singularidade. |
-| `limits.py` | Limites de posição das juntas (os do modelo, ≈ 0,01 rad mais conservadores que os da folha de dados). |
+| `limits.py` | Limites de posição das juntas (os do modelo, ≈ 0,01 rad mais conservadores que os da folha de dados) e limites de velocidade da folha de dados (1,39 rad/s nas juntas 1 a 4 e 1,22 rad/s nas juntas 5 a 7). |
 
 ### `tests/` — validações
 
@@ -138,6 +149,39 @@ Como as cenas atuais já têm a exclusão de contato, os dois scripts hoje mostr
 | `singularities.csv` | As configurações candidatas e as suas medidas, gerado por `analysis/singularities.py`. |
 | `w_map.png` | O mapa de `w`, gerado por `analysis/manipulability_map.py`. |
 | `ellipsoids.png` | Os três elipsoides, gerado por `analysis/ellipsoids.py`. |
+| `scenario*.csv`, `scenario*.png` | Os dados medidos no simulador (um passo de 2 ms por linha) e a figura de três painéis de cada cenário da Parte D. |
+
+### `scenarios/` — controle de velocidade (Parte D)
+
+As juntas são comandadas **em velocidade** pelo *resolved-rate* em malha fechada, `q̇ = J†(ẋ_d + K·e)`, com K = 5 s⁻¹ (o erro cai pela metade a cada ≈ 0,14 s).
+
+| Arquivo | Para que serve |
+|---|---|
+| `controller.py` | O controlador (`tracking_command`), a pseudoinversa e a DLS (`resolved_rate`), o tratamento dos limites (`limit_velocities`) e o laço de controle (`run`), que roda um ciclo por passo do simulador (500 Hz) e registra o que é medido. |
+| `trajectory.py` | Perfil de velocidade trapezoidal. |
+| `plots.py` | CSV e figura de três painéis: juntas (`q` e `q̇` com os limites tracejados), ferramenta (posição, `‖v‖` e `‖e‖`, desejados × medidos) e manipulabilidade (`w` e σ_min), com os instantes críticos marcados. |
+| `scenario1_line.py` | **Cenário 1.** Reta de 30 cm em y, diante da estante, em perfil trapezoidal (0,1 m/s), mantendo a orientação. Pseudoinversa. |
+| `scenario2_singularity.py` | **Cenário 2.** A referência vai em linha reta até 10 mm **além** do alcance (braço e punho esticados) e volta. Roda com a pseudoinversa e com a DLS a partir do mesmo início. |
+| `scenario3_nullspace.py` | **Cenário 3.** A mão fica parada na pré-pega diante da caixa azul, e o braço se reconfigura pelo espaço nulo para aumentar `w`: `q̇ = J†(K·e) + (I − J†J)·k0·∇w`. Roda sem (k0 = 0) e com (k0 = 20) o termo do espaço nulo. |
+
+**Modo de velocidade no MuJoCo** (`simulation/velocity_model.py`): a cena é lida com `MjSpec`, e cada atuador de posição vira um atuador `velocity` (torque = `kv·(q̇_comando − q̇)`), com os mesmos ganhos do modelo e o `ctrlrange` nos limites de velocidade da folha de dados. Os arquivos `.xml` não mudam. Também se liga a **compensação de gravidade** nos elos: sem ela, um atuador de velocidade só faz força quando há erro de velocidade, e o braço afunda (231 mm em 3 s num teste). A compensação é ideal, porque usa as massas exatas do modelo.
+
+**O que o controlador faz nos limites:**
+- **Velocidade:** se alguma junta passaria do limite, o vetor `q̇` inteiro é **escalado** pelo mesmo fator. A ferramenta mantém a direção e só fica mais lenta; a realimentação recupera o atraso depois. O simulador também corta qualquer comando acima do limite (`ctrlrange`).
+- **Posição:** uma junta a menos de 0,03 rad do limite que tenta ir para fora **para** (`q̇ = 0`).
+
+**DLS do cenário 2:** `q̇ = Jᵀ(JJᵀ + λ²I)⁻¹(ẋ_d + K·e)`, com λ variável: `λ² = λ_max²·(1 − (σ_min/ε)²)` quando σ_min < ε = 0,05, e λ = 0 fora disso (λ_max = 0,1). Longe da singularidade, a DLS é igual à pseudoinversa e não cria erro; perto dela, o amortecimento cresce suavemente e limita `q̇`.
+
+**Resultados (medidos no simulador):**
+
+| Cenário | Resultado |
+|---|---|
+| 1. Reta | Erro máximo de 0,59 mm e 0,03°; ‖v‖ medida acompanha o trapézio (pico de 0,102 m/s); `q̇` máximo de 0,43 rad/s, sem saturar; `w` entre 0,038 e 0,061. |
+| 2. Pseudoinversa | Pede até ≈ 3 × 10⁵ rad/s (saturado pelo controlador); os comandos trocam de sinal centenas de vezes perto da singularidade; a velocidade **medida** passa do limite (2,31 rad/s na `joint_3`, em 52 de 4375 passos); erro máximo de 10,8 mm. Perto da singularidade, a pseudoinversa é muito sensível a diferenças mínimas no estado inicial: com a janela aberta (com a espera de 5 s antes), o pico medido foi de 2,16 rad/s. O comportamento é o mesmo, mas os números de pico variam um pouco entre execuções. |
+| 2. DLS | Pede no máximo 4,05 rad/s; os `q̇` ficam suaves e dentro dos limites; erro máximo de 30,5 mm (a ferramenta demora a sair da pose esticada na volta). Os dois voltam a 0,27 mm. |
+| 3. Espaço nulo | Com k0 = 20, `w` vai de 0,032 para 0,066 em 8 s e uma junta gira 83°, enquanto a mão fica a 0,34 mm do alvo. Sem o termo (k0 = 0), nada se mexe. |
+
+Nos cenários, o erro de ≈ 0,3 mm que sobra é o arredondamento do DH (Parte A): o controlador usa o modelo, e o erro é medido no `pinch_site` do simulador.
 
 ### `simulation/` — modelo e cenas
 
@@ -277,6 +321,16 @@ python -m analysis.ellipsoids
 ```
 
 Salvam `figures/w_map.png` (≈ 10 s) e `figures/ellipsoids.png`.
+
+### 15. Rodar os cenários com controle de velocidade (Parte D)
+
+```bash
+python -m scenarios.scenario1_line
+python -m scenarios.scenario2_singularity
+python -m scenarios.scenario3_nullspace
+```
+
+Cada um abre o visualizador e espera **5 s** parado, com uma contagem regressiva na tela, para dar tempo de enquadrar a cena; nos cenários 2 e 3, há também uma pausa de 2 s entre as duas execuções. Durante o movimento, o canto da tela mostra o nome da execução, o tempo, `w`, σ_min, o erro e a velocidade da ferramenta. Os movimentos rodam em tempo real (≈ 5 s, 2 × 9 s e 2 × 8 s). No fim, o script salva o CSV e a figura em `figures/` e deixa a janela aberta até ser fechada. Com `--no-viewer`, não há espera: só calcula e salva os arquivos.
 
 ## Uso de IA
 

@@ -8,16 +8,18 @@ analysis/singularities.py show up as lines where w = 0:
 Usage, from kinova-gen3-picking/:
     python -m analysis.manipulability_map
 """
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from kinematics.jacobian import jacobian
-from kinematics.limits import JOINT_LIMITS
-from kinematics.manipulability import manipulability
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.jacobian import jacobian  # noqa: E402
+from kinematics.limits import JOINT_LIMITS  # noqa: E402
+from kinematics.manipulability import manipulability  # noqa: E402
+
 PNG_PATH = ROOT / "figures" / "w_map.png"
 
 N = 101  # grid points per joint

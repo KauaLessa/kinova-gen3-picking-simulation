@@ -8,16 +8,18 @@ direction; a flat one means there is a direction it can hardly move in.
 Usage, from kinova-gen3-picking/:
     python -m analysis.ellipsoids
 """
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from kinematics.fkine import frames
-from kinematics.jacobian import jacobian
-from kinematics.manipulability import manipulability
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.fkine import frames  # noqa: E402
+from kinematics.jacobian import jacobian  # noqa: E402
+from kinematics.manipulability import manipulability  # noqa: E402
+
 PNG_PATH = ROOT / "figures" / "ellipsoids.png"
 
 SCALE = 0.3  # m drawn per m/s of tool velocity, the same in the three panels

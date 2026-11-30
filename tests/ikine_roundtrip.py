@@ -13,15 +13,17 @@ Usage, from kinova-gen3-picking/:
     python -m tests.ikine_roundtrip
 """
 import csv
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from kinematics.fkine import fkine
-from kinematics.ikine import SHOULDER, TOL_POS, TOL_ROT, dls, ikine
-from kinematics.limits import JOINT_LIMITS
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.fkine import fkine  # noqa: E402
+from kinematics.ikine import SHOULDER, TOL_POS, TOL_ROT, dls, ikine  # noqa: E402
+from kinematics.limits import JOINT_LIMITS  # noqa: E402
+
 CSV_PATH = ROOT / "figures" / "ikine_roundtrip.csv"
 
 N = 200

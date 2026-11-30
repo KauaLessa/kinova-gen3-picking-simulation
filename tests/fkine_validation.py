@@ -8,14 +8,16 @@ Usage, from kinova-gen3-picking/:
     python -m tests.fkine_validation
 """
 import csv
+import sys
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
-from kinematics.fkine import fkine
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.fkine import fkine  # noqa: E402
+
 SCENE = ROOT / "simulation" / "scene.xml"
 CSV_PATH = ROOT / "figures" / "fkine_validation.csv"
 

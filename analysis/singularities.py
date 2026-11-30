@@ -14,17 +14,19 @@ Usage, from kinova-gen3-picking/:
     python -m analysis.singularities
 """
 import csv
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from kinematics.fkine import frames
-from kinematics.ikine import SHOULDER
-from kinematics.jacobian import jacobian
-from kinematics.limits import JOINT_LIMITS
-from kinematics.manipulability import manipulability
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # project root, so that kinematics/ etc. are found when run as a file
+from kinematics.fkine import frames  # noqa: E402
+from kinematics.ikine import SHOULDER  # noqa: E402
+from kinematics.jacobian import jacobian  # noqa: E402
+from kinematics.limits import JOINT_LIMITS  # noqa: E402
+from kinematics.manipulability import manipulability  # noqa: E402
+
 CSV_PATH = ROOT / "figures" / "singularities.csv"
 
 RANK_TOL = 1e-9  # a singular value below this counts as zero
