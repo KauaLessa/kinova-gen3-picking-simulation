@@ -1,9 +1,11 @@
 """CSV logging and the three-panel figure of the scenarios (shared time axis, stacked panels).
 
 1. joints: q_i(t) and q_dot_i(t), with the joint limits dashed;
-2. tool: desired vs measured position, |v| desired vs measured, tracking error |e(t)|;
+2. tool: desired vs measured position, |v| desired vs measured, tracking error |e(t)| in position
+   (mm) and orientation (deg);
 3. manipulability: w(t) and sigma_min(t).
-Critical instants (smallest w, first speed saturation) are marked with vertical lines on every plot.
+Critical instants (a dip of w, first speed saturation) are marked with vertical lines on every plot.
+Optionally, a close-up of q_dot in a short time window is added at the bottom.
 Everything plotted was measured in the simulator, except the desired values.
 """
 import csv
@@ -34,8 +36,15 @@ def save_csv(log, path):
 
 
 def critical_instants(log):
-    """(time, label) of the smallest w and of the first speed saturation, if there was one."""
-    instants = [(log["t"][np.argmin(log["w"])], "min w")]
+    """(time, label) of the smallest w and of the first speed saturation, when they happen.
+
+    The smallest w is only marked when w really dips during the motion (below 90 % of both its
+    start and end values); when w is almost constant, its minimum is just noise.
+    """
+    w = log["w"]
+    instants = []
+    if w.min() < 0.9 * min(w[0], w[-1]):
+        instants.append((log["t"][np.argmin(w)], "min w"))
     saturated = np.flatnonzero(log["scale"] < 1)
     if saturated.size:
         instants.append((log["t"][saturated[0]], "speed saturation"))
@@ -58,10 +67,44 @@ def joint_plots(ax_q, ax_qd, log, label):
                    "speed limits 1.39 (--) and 1.22 (:) rad/s", fontsize=9, loc="left")
 
 
-def three_panel_figure(runs, path, title):
-    """runs: list of (label, log). Several runs are overlaid on the tool and manipulability plots."""
+def zoom_plots(fig, grid_row, runs, zoom):
+    """A close-up of the measured q_dot in the time window `zoom`, one plot per run, same scale.
+
+    Every sample (one per 2 ms step) is drawn as a dot, so a command that flips sign at each step
+    shows up as a zigzag instead of a solid block of color.
+    """
+    t0, t1 = zoom
+    axes = []
+    for k, (label, log) in enumerate(runs):
+        ax = fig.add_subplot(grid_row[k], sharey=axes[0] if axes else None)
+        inside = (log["t"] >= t0) & (log["t"] <= t1)
+        for i in range(7):
+            ax.plot(log["t"][inside], log["q_dot"][inside, i], ".-", color=JOINT_COLORS[i], markersize=3,
+                    linewidth=0.8, label=f"q{i + 1}")
+        for limit in (VELOCITY_LIMITS[0], -VELOCITY_LIMITS[0]):
+            ax.axhline(limit, color="black", linestyle="--", linewidth=0.8)
+        ax.set_title(f"Close-up {t0:.2f}-{t1:.2f} s ({label}): measured q_dot, one dot per 2 ms step",
+                     fontsize=9, loc="left")
+        ax.set_xlabel("time (s)")
+        ax.grid(alpha=0.3)
+        axes.append(ax)
+    axes[0].set_ylabel("q_dot (rad/s)")
+    return axes
+
+
+def three_panel_figure(runs, path, title, zoom=None):
+    """runs: list of (label, log). Several runs are overlaid on the tool and manipulability plots.
+
+    zoom: optional (t0, t1); adds a close-up of q_dot in that window at the bottom, one plot per run.
+    """
     n = len(runs)
-    fig, axes = plt.subplots(2 * n + 5, 1, sharex=True, figsize=(11, 3 + 2.1 * (2 * n + 5)))
+    rows = 2 * n + 5
+    fig = plt.figure(figsize=(11, 3 + 2.1 * (rows + (1 if zoom else 0))))
+    grid = fig.add_gridspec(rows + (1 if zoom else 0), n)
+    axes = [fig.add_subplot(grid[0, :])]
+    axes += [fig.add_subplot(grid[r, :], sharex=axes[0]) for r in range(1, rows)]  # shared time axis
+    for ax in axes[:-1]:
+        ax.tick_params(labelbottom=False)
     for k, (label, log) in enumerate(runs):
         joint_plots(axes[2 * k], axes[2 * k + 1], log, label)
     axes[0].legend(ncol=7, fontsize=7, loc="upper right")
@@ -72,13 +115,15 @@ def three_panel_figure(runs, path, title):
             for k in range(n):
                 axes[2 * k + first].set_ylim(low, high)
     ax_pos, ax_v, ax_e, ax_w, ax_s = axes[2 * n:]
+    ax_rot = ax_e.twinx()  # orientation error, on its own scale at the right
 
     for k, (label, log) in enumerate(runs):
         color = RUN_COLORS[k]
         for c, (axis, style) in enumerate(zip("xyz", ("-", "--", ":"))):
             ax_pos.plot(log["t"], log["x"][:, c], color=color, linestyle=style, label=f"{axis} measured ({label})")
         ax_v.plot(log["t"], np.linalg.norm(log["v"], axis=1), color=color, label=f"measured ({label})")
-        ax_e.plot(log["t"], log["pos_err"] * 1000, color=color, label=label)
+        ax_e.plot(log["t"], log["pos_err"] * 1000, color=color, label=f"position ({label})")
+        ax_rot.plot(log["t"], log["rot_err"], color=color, linestyle="--", label=f"orientation ({label})")
         ax_w.plot(log["t"], log["w"], color=color, label=label)
         ax_s.plot(log["t"], log["sigma_min"], color=color, label=label)
     reference = runs[0][1]
@@ -91,13 +136,18 @@ def three_panel_figure(runs, path, title):
     ax_pos.set_title("2. Tool: position x (-), y (--), z (:); desired in black", fontsize=9, loc="left")
     ax_pos.set_ylabel("position (m)")
     ax_v.set_ylabel("|v| (m/s)")
-    ax_e.set_ylabel("|e| (mm)")
+    ax_e.set_ylabel("position error (mm)")
+    ax_rot.set_ylabel("orientation error (deg)")
+    ax_e.set_title("tracking error: position (solid, left axis), orientation (dashed, right axis)",
+                   fontsize=9, loc="left")
     ax_w.set_title("3. Manipulability", fontsize=9, loc="left")
     ax_w.set_ylabel("w")
     ax_s.set_ylabel("sigma_min")
     ax_s.set_xlabel("time (s)")
-    for ax in (ax_pos, ax_v, ax_e, ax_w, ax_s):
+    for ax in (ax_pos, ax_v, ax_w, ax_s):
         ax.legend(fontsize=7, loc="upper right", ncol=2)
+    lines = ax_e.get_lines() + ax_rot.get_lines()  # one legend for both axes of the error plot
+    ax_e.legend(lines, [line.get_label() for line in lines], fontsize=7, loc="upper right", ncol=2)
 
     for k, (label, log) in enumerate(runs):  # critical instants on every plot
         for t, what in critical_instants(log):
@@ -107,6 +157,11 @@ def three_panel_figure(runs, path, title):
                              va="top", ha="right", color=RUN_COLORS[k])
     for ax in axes:
         ax.grid(alpha=0.3)
+
+    if zoom:
+        for k in range(n):  # show where the close-up is, on the q_dot plots
+            axes[2 * k + 1].axvspan(*zoom, color="gray", alpha=0.3)
+        zoom_plots(fig, [grid[rows, k] for k in range(n)], runs, zoom)
 
     fig.suptitle(title)
     fig.tight_layout(rect=(0, 0, 1, 0.985))  # leave room on top for the main title

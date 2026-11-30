@@ -43,6 +43,7 @@ OVERSHOOT = 0.010  # m: the path ends 10 mm beyond the reach
 PROFILE = Trapezoid(length=T_STRETCHED[0, 3] + OVERSHOOT - X_START, v_max=0.10, acceleration=0.20)
 WAIT = 0.5  # s at the far end
 DURATION = 2 * PROFILE.duration + WAIT + 1.0
+ZOOM = (3.80, 3.85)  # s: close-up window in the figure, inside the passage near the singularity
 
 T_START = T_STRETCHED.copy()
 T_START[0, 3] = X_START
@@ -96,7 +97,8 @@ def report(logs):
               f"{np.sum(log['scale'] < 1):>17}")
         save_csv(log, FIGURES / f"scenario2_{label.lower()}.csv")
     three_panel_figure(logs, FIGURES / "scenario2.png",
-                       "Scenario 2: path 10 mm beyond the reach (boundary singularity), pseudoinverse vs DLS")
+                       "Scenario 2: path 10 mm beyond the reach (boundary singularity), pseudoinverse vs DLS",
+                       zoom=ZOOM)
     print("saved figures/scenario2_pinv.csv, figures/scenario2_dls.csv and figures/scenario2.png")
 
 
